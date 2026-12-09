@@ -49,11 +49,12 @@ enum class Style(
     val label: String, val sat: Float, val con: Float, val br: Float,
     val r: Float, val g: Float, val b: Float
 ) {
-    STANDARD("Standard", 1.04f, 1.07f, -3f, 1.025f, 1.00f, 0.965f),
-    RICH("Rich Contrast", 1.06f, 1.16f, -6f, 1.020f, 1.00f, 0.970f),
-    VIBRANT("Vibrant", 1.22f, 1.08f, 0f, 1.020f, 1.00f, 0.980f),
-    WARM("Warm", 1.04f, 1.07f, -3f, 1.060f, 1.00f, 0.920f),
-    COOL("Cool", 1.00f, 1.07f, -3f, 0.960f, 1.00f, 1.050f)
+    STANDARD("Standard", 1.05f, 1.05f, -2f, 1.045f, 1.005f, 0.950f),
+    RICH("Rich Contrast", 1.07f, 1.14f, -5f, 1.040f, 1.00f, 0.955f),
+    VIBRANT("Vibrant", 1.22f, 1.07f, 0f, 1.035f, 1.00f, 0.965f),
+    WARM("Warm", 1.05f, 1.05f, -2f, 1.080f, 1.00f, 0.900f),
+    COOL("Cool", 1.00f, 1.05f, -2f, 0.965f, 1.00f, 1.040f)
+    
 }
 
 class MainActivity : AppCompatActivity() {
@@ -438,11 +439,39 @@ class MainActivity : AppCompatActivity() {
         val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
             colorFilter = ColorMatrixColorFilter(toneMatrix(s, hdr))
         }
-        Canvas(out).drawBitmap(rotated, Rect(x, y, x + cw, y + ch), Rect(0, 0, cw, ch), paint)
+        Canvas(out).drawBitmap(rotated, Rect(x, y, x + cw, y + ch), Rect(0, 0, cw, ch), paint)      
+        applyCurve(out)
         rotated.recycle()
         return out
     }
 
+    private val curveLut = IntArray(256) { i ->
+        val x = i / 255f
+        var y = x + 1.2f * x * Math.pow((1f - x).toDouble(), 4.0).toFloat()
+        if (y > 0.80f) y = 0.80f + (y - 0.80f) * 0.75f
+        (y.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+    }
+
+    private fun applyCurve(bmp: Bitmap) {
+        val w = bmp.width
+        val h = bmp.height
+        val buf = IntArray(w * 256)
+        var y = 0
+        while (y < h) {
+            val rows = minOf(256, h - y)
+            bmp.getPixels(buf, 0, w, 0, y, w, rows)
+            for (i in 0 until w * rows) {
+                val p = buf[i]
+                buf[i] = (p and 0xFF000000.toInt()) or
+                    (curveLut[(p shr 16) and 255] shl 16) or
+                    (curveLut[(p shr 8) and 255] shl 8) or
+                    curveLut[p and 255]
+            }
+            bmp.setPixels(buf, 0, w, 0, y, w, rows)
+            y += rows
+        }
+    }   
+    
     private fun save(bmp: Bitmap): Uri {
         val name = "TONECAM_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
         val cv = ContentValues().apply {
