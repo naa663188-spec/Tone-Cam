@@ -380,7 +380,7 @@ class MainActivity : AppCompatActivity() {
     /** Preview live ikut tone yang sama dengan hasil foto. */
     private fun applyPreviewFilter() {
         try {
-            val paint = Paint().apply { colorFilter = ColorMatrixColorFilter(toneMatrix(style, hdrOn)) }
+            val paint = Paint().apply { colorFilter = ColorMatrixColorFilter(toneMatrix(this@MainActivity.style, hdrOn)) }
             previewView.setLayerType(View.LAYER_TYPE_HARDWARE, paint)
         } catch (_: Exception) { }
     }
